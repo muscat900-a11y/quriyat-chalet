@@ -11,6 +11,9 @@ def db():
 with db() as c:
  c.executescript('''CREATE TABLE IF NOT EXISTS stages(id INTEGER PRIMARY KEY, category TEXT, title TEXT, amount INTEGER, status TEXT DEFAULT 'Pending'); CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY, kind TEXT, amount INTEGER, payer TEXT, description TEXT, day TEXT, stage INTEGER REFERENCES stages(id), author TEXT, created TEXT, deleted INTEGER DEFAULT 0); CREATE TABLE IF NOT EXISTS attachments(id INTEGER PRIMARY KEY, record INTEGER REFERENCES records(id), name TEXT, mime TEXT, content BLOB); CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, actor TEXT, action TEXT, stamp TEXT);''')
  if not c.execute('SELECT 1 FROM stages').fetchone(): c.executemany('INSERT INTO stages(category,title,amount) VALUES(?,?,?)',[(a,b,int(v*1000)) for a,b,v in json.loads((ROOT/'schedule.json').read_text())])
+ # Contract amendment: update existing stage without replacing IDs or records.
+ changed=c.execute("UPDATE stages SET amount=? WHERE category=? AND title=? AND amount=?",(2000000,'Building','Completion of all works',200000)).rowcount
+ if changed: c.execute('INSERT INTO audit(actor,action,stamp) VALUES(?,?,?)',('SYSTEM','Contract amendment: completion of all works increased by OMR 1800',datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=4))).isoformat(timespec='seconds')))
 def now(): return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=4))).isoformat(timespec='seconds')
 def audit(c,u,a): c.execute('INSERT INTO audit(actor,action,stamp) VALUES(?,?,?)',(u,a,now()))
 class Handler(BaseHTTPRequestHandler):
